@@ -131,8 +131,8 @@ static void say_drops(void)
  * @brief The image's mark, at KODE_MARK_OFF.
  *
  * `retain` keeps it: nothing here reads it, the host does, in the image's
- * bytes. Closed is what makes an open C5 abort at boot: flash encryption in
- * the configuration and not in the chip.
+ * bytes. Closed is what an open C5 cannot run: flash encryption in the
+ * configuration and not in the chip (kode_rescue.c).
  */
 const __attribute__((section(".rodata_custom_desc"), used, retain)) kode_mark_t kode_mark = {
     .magic     = KODE_MARK_MAGIC,

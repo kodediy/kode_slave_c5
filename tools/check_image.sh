@@ -142,6 +142,11 @@ if [ "$variant" = "closed" ]; then
     require "the encryption is for good" SECURE_FLASH_ENCRYPTION_MODE_RELEASE true
     require "the ROM keeps only Secure Download Mode" SECURE_ENABLE_SECURE_ROM_DL_MODE true
     require "the bootloader says the C5 closed" BOOTLOADER_LOG_LEVEL 3
+    require "a closed image never runs on an open chip" SECURE_FLASH_CHECK_ENC_EN_IN_APP true
+    # kode_rescue.c runs from the table of IDF's start, which nothing names.
+    if ! grep -q 'esp_sys_init_fn_kode_rescue' "$build/kode_c5.map"; then
+        error "kode_rescue is not linked: on an open chip the image would not hand the boot back"
+    fi
     # The insecure menu is open for one option; every other one stays off.
     for option in SECURE_BOOT_ALLOW_ROM_BASIC SECURE_BOOT_ALLOW_JTAG \
                   SECURE_BOOT_ALLOW_SHORT_APP_PARTITION SECURE_BOOT_V2_ALLOW_EFUSE_RD_DIS \

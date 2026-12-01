@@ -23,3 +23,5 @@ cc -std=c11 -Wall -Wextra -Werror -UNDEBUG ${KODE_C5_CFLAGS:-} -I../main test_sn
 "$out/sniff_rec"
 cc -std=c11 -Wall -Wextra -Werror -UNDEBUG ${KODE_C5_CFLAGS:-} -I../main test_drops.c ../main/kode_drops.c -o "$out/drops"
 "$out/drops"
+cc -std=c11 -Wall -Wextra -Werror -UNDEBUG ${KODE_C5_CFLAGS:-} -I../main test_slot.c ../main/kode_slot.c -o "$out/slot"
+"$out/slot"
