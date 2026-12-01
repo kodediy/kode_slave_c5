@@ -7,7 +7,7 @@ add_compile_options(-Wl,--wrap=esp_wifi_init)
 
 # KODE: the image's version is kode_c5's release, set here at each release.
 # The link negotiates esp-hosted's own, main/esp_hosted_coprocessor_fw_ver.h.
-set(PROJECT_VER "0.1.3")
+set(PROJECT_VER "0.1.4")
 
 include($ENV{IDF_PATH}/tools/cmake/project.cmake)
 list(APPEND EXCLUDE_COMPONENTS lwip esp_netif)
