@@ -21,6 +21,7 @@ set(COMPONENT_SRCS
 	"kode_ir.c"
 	"kode_svc.c"
 	"kode_svc_frame.c"
+	"kode_drops.c"
 	"kode_park.c"
 	"kode_vault.c"
 	"kode_vault_list.c"
