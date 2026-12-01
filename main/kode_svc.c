@@ -127,6 +127,25 @@ static void say_drops(void)
     answer(&to, KODE_ST_OK, (const uint8_t *)&d, (uint16_t)sizeof(d));
 }
 
+/**
+ * @brief The image's mark, at KODE_MARK_OFF.
+ *
+ * `retain` keeps it: nothing here reads it, the host does, in the image's
+ * bytes. Closed is what makes an open C5 abort at boot: flash encryption in
+ * the configuration and not in the chip.
+ */
+const __attribute__((section(".rodata_custom_desc"), used, retain)) kode_mark_t kode_mark = {
+    .magic     = KODE_MARK_MAGIC,
+    .version   = KODE_MARK_VERSION,
+#if CONFIG_SECURE_FLASH_ENC_ENABLED
+    .flags     = KODE_MARK_F_CLOSED,
+#else
+    .flags     = 0U,
+#endif
+    .reserved  = 0U,
+    .table_off = CONFIG_PARTITION_TABLE_OFFSET,
+};
+
 /** @brief INFO, the one op this file answers itself. */
 static uint8_t self_info(uint8_t *out, uint16_t *out_len)
 {

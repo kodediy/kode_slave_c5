@@ -10,6 +10,9 @@
 #   - the image's version is kode_c5's release, X.Y.Z, which kodeOS's `info`
 #     prints as c5=; esp-hosted's own version, the one the link negotiates,
 #     stays in main/esp_hosted_coprocessor_fw_ver.h and is not the image's;
+#   - it carries its mark (kode_mark_t in kode_wire.h): whether it is closed and
+#     where it reads the partition table. kodeOS refuses by it an image this
+#     C5 would not boot, and there is no other way to know;
 #   - it was built with ESP-IDF v6.1: a later one has no Key Manager for the
 #     identity's key (kodediy/kode_slave_c5#4), and the bootloader of 6.0.2
 #     revokes the free key digest slots when it closes a C5;
@@ -84,6 +87,22 @@ if ! [[ "$version" =~ $VERSION_RE ]]; then
     error "the image's version is '$version'; it must be kode_c5's release, X.Y.Z"
 elif [ "$version" = "$hosted" ]; then
     error "the image's version is esp-hosted's $hosted; it must be kode_c5's release (PROJECT_VER in CMakeLists.txt)"
+fi
+
+# The mark's two facts, read from the image as kodeOS reads them.
+mark="$(python3 -c '
+import struct, sys
+with open(sys.argv[1], "rb") as f:
+    f.seek(0x120)
+    magic, version, flags, _, table = struct.unpack("<IBBHI", f.read(12))
+print("none" if (magic, version) != (0x4D35434B, 1) else "%s 0x%x" % ("closed" if flags & 1 else "open", table))
+' "$image")"
+want="open"
+if [ "$variant" = "closed" ]; then
+    want="closed"
+fi
+if [ "$mark" != "$want $(printf '0x%x' "$TABLE_OFFSET")" ]; then
+    error "the image's mark says '$mark', this build is $want with the table at $(printf '0x%x' "$TABLE_OFFSET")"
 fi
 
 idf="$(python3 -c 'import json,sys; print(json.load(open(sys.argv[1]))["git_revision"])' "$desc")"
