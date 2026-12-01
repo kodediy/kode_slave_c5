@@ -1359,13 +1359,13 @@ void app_main(void)
 	/* === KODE Dot: the card slot's card-detect ===
 	 * SD1_CD is this chip's IO6, read by the P4 over the RPC GPIO service.
 	 * The input buffer has to be on for that read to mean anything: a pin
-	 * read over the service without it reads 0 for ever. The card's supply
+	 * read over the service without it reads 0 for ever. The line has its
+	 * pull-up on the board, so the chip's own stays off. The card's supply
 	 * is the P4's own pin (SD_PWR, GPIO22) and nothing here touches it. */
 	{
 		gpio_config_t kode_sd_cd = {
 			.pin_bit_mask = (1ULL << 6),
 			.mode = GPIO_MODE_INPUT,
-			.pull_up_en = GPIO_PULLUP_ENABLE,
 		};
 		ESP_ERROR_CHECK(gpio_config(&kode_sd_cd));
 		ESP_LOGI("KODE_SD", "card_detect(IO6)=%d", gpio_get_level(6));
