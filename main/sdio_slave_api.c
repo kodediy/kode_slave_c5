@@ -20,6 +20,7 @@
 #include "esp_hosted_transport.h"
 #include "esp_hosted_transport_init.h"
 #include "host_power_save.h"
+#include "kode_svc.h"
 #include "esp_hosted_coprocessor_fw_ver.h"
 
 #include "slave_util.h"
@@ -672,6 +673,7 @@ static void sdio_rx_task(void* pvParameters)
 		if (!len) {
 			ESP_LOGE(TAG, "sdio_slave_recv returned 0 len");
 			sdio_read_done(buf_handle.sdio_buf_handle);
+			kode_svc_add_drop();   /* KODE */
 			continue;
 		}
 
@@ -681,6 +683,7 @@ static void sdio_rx_task(void* pvParameters)
 			ESP_LOGE(TAG, "%s: err: read_len[%u] < len[%u]+offset[%u]", __func__,
 					buf_handle.payload_len, len, offset);
 			sdio_read_done(buf_handle.sdio_buf_handle);
+			kode_svc_add_drop();   /* KODE */
 			continue;
 		}
 
@@ -693,6 +696,7 @@ static void sdio_rx_task(void* pvParameters)
 		if (checksum != rx_checksum) {
 			ESP_LOGE(TAG, "sdio rx calc_chksum[%u] != exp_chksum[%u], drop pkt", checksum, rx_checksum);
 			sdio_read_done(buf_handle.sdio_buf_handle);
+			kode_svc_add_drop();   /* KODE */
 			continue;
 		}
   #endif

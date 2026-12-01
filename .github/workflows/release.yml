@@ -1,9 +1,13 @@
 name: release
 
-# A v* tag publishes the C5 image built from the commit it names, with a
-# stamp "<commit> <sha256>" in the format tools/build_c5.sh in KodeOS writes.
-# kodeOS builds the C5 itself, from the commit the SDK pins, and does not
-# read this release; it is the record of what that commit produces.
+# A v* tag leaves a draft release with the C5 image built from the commit it
+# names, with a stamp "<commit> <sha256>" in the format tools/build_c5.sh in
+# KodeOS writes. kodeOS builds the C5 itself, from the commit the SDK pins,
+# and does not read this release; it is the record of what that commit produces.
+#
+# A draft, because what the line writes is the latest published release: the
+# signed image is installed on a closed C5 over the link first, and the draft
+# is published by hand, with the same files, once it has run there.
 #
 # The release also carries the production line's image: the closed build,
 # signed by the factory's service with its two HSM keys, as the folder the
@@ -23,7 +27,7 @@ on:
 permissions:
   contents: read
 
-# A second push of the same tag must not abort the first one's publish.
+# A second push of the same tag must not abort the first one's run.
 concurrency:
   group: release-${{ github.ref }}
   cancel-in-progress: false
@@ -152,7 +156,7 @@ jobs:
           path: dist/
           if-no-files-found: error
 
-  publish:
+  draft:
     needs: [build, closed]
     runs-on: ubuntu-24.04
     timeout-minutes: 10
@@ -168,9 +172,7 @@ jobs:
       - name: Sum every file
         run: cd dist && sha256sum ./* > SHA256SUMS.txt
 
-      # A draft first, published only once every file is on it, so a failed
-      # upload never leaves a public release with half its files.
-      - name: Publish the release
+      - name: Leave the draft
         env:
           GH_TOKEN: ${{ github.token }}
           REPO: ${{ github.repository }}
@@ -179,4 +181,3 @@ jobs:
           set -euo pipefail
           gh release create "$TAG" --repo "$REPO" --draft --verify-tag \
              --title "kode_c5 $TAG" --generate-notes dist/*
-          gh release edit "$TAG" --repo "$REPO" --draft=false

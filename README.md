@@ -75,7 +75,7 @@ In the KodeOS repository, the script `tools/build_c5.sh` builds the image into `
 
 The project is named `kode_c5` on purpose. The image descriptor is a block at the start of the image, and it carries the project name. kodeOS reads that descriptor over the link (the driver `kdrv_c5`, the console command `c5` and the test `test component=c5`). The project name is the one fact that tells this build from the stock esp-hosted. The stock esp-hosted is the slave of Espressif with no changes. Its version RPC answers 2.12.9, the same as this build.
 
-The image's version is the release of kode_c5, for example `0.1.3`. `CMakeLists.txt` sets it (`PROJECT_VER`), and the release pull request changes it: kodeOS builds the image from the commit the SDK pins and passes no version, so the source must carry it. On `develop`, `PROJECT_VER` names the next release; on `main`, it equals the tag of the release. A tag that names another version is refused by the release, and `tools/check_image.sh` refuses an image whose version is not three numbers or is the version of esp-hosted, and fails when it cannot read that version from the header. The version of esp-hosted, the one the link negotiates, stays in `main/esp_hosted_coprocessor_fw_ver.h`.
+The image's version is the release of kode_c5, for example `0.1.4`. `CMakeLists.txt` sets it (`PROJECT_VER`), and the release pull request changes it: kodeOS builds the image from the commit the SDK pins and passes no version, so the source must carry it. On `develop`, `PROJECT_VER` names the next release; on `main`, it equals the tag of the release. A tag that names another version is refused by the release, and `tools/check_image.sh` refuses an image whose version is not three numbers or is the version of esp-hosted, and fails when it cannot read that version from the header. The version of esp-hosted, the one the link negotiates, stays in `main/esp_hosted_coprocessor_fw_ver.h`.
 
 The partition table of the C5 is `partitions.esp32c5.csv`. It has two slots for the firmware, A and B: `ota_0` and `ota_1`, each of 1.9 MB. It also has the partition `otadata`, which records which slot starts. So an update over the link from the P4 writes the slot that is not running. It does not overwrite the running image.
 
@@ -105,9 +105,9 @@ A release signs the closed build. The maintainer builds it with ESP-IDF 6.1 and 
 | `pki/c5-secure-boot-1.pem` | `f348453039c9081b97c2bb0f43788ce1f7c5cab84f5fa7ad672ef529b187997d` |
 | `pki/c5-secure-boot-2.pem` | `952470ca989115379d76ce3846e6e0a36eb7fc401b5e83e4186e1361853671b8` |
 
-The release carries `kode_c5-closed-<tag>.zip`: the folder the line's station downloads and writes to a virgin C5. It also carries `kode_c5-closed.bin`, the signed app alone for an update over the link. A closed C5 takes an update only when the image is signed by one of those keys; anything else fails with `ESP_ERR_OTA_VALIDATE_FAILED` and the C5 keeps what it runs.
+The release carries `kode_c5-closed-<tag>.zip`: the folder the line's station downloads and writes to a virgin C5. It also carries `kode_c5-closed.bin`, the signed app alone for an update over the link. A tag leaves it as a draft: the line writes the latest published release, so it is published by hand once `kode_c5-closed.bin` has run on a closed C5. A closed C5 takes an update only when the image is signed by one of those keys; anything else fails with `ESP_ERR_OTA_VALIDATE_FAILED` and the C5 keeps what it runs.
 
-A closed image goes only to a C5 that has never been closed, by its test points, on the line. An open C5 that receives the closed app over the link aborts at boot (`SECURE_FLASH_CHECK_ENC_EN_IN_APP`). Never write the closed bootloader to a C5 to try it: its first boot closes the chip.
+A closed image goes only to a C5 that has never been closed, by its test points, on the line. An open C5 that receives the closed app over the link goes back to the image it ran before: `main/kode_rescue.c` runs before IDF's own check (`SECURE_FLASH_CHECK_ENC_EN_IN_APP`), which would stop the app for good, and before anything that burns an eFuse. Never write the closed bootloader to a C5 to try it: its first boot closes the chip.
 
 ## Three ways to write the firmware to the C5
 
@@ -124,7 +124,7 @@ The version RPC answers the version of esp-hosted. It always sets the revision, 
 The image descriptor tells the two builds apart. The function `esp_hosted_get_coprocessor_app_desc()` returns these values:
 
 - the `project_name` (`kode_c5`);
-- the `PROJECT_VER`, the release of kode_c5 (`0.1.3`), which the console command `info` of kodeOS prints as `c5=`;
+- the `PROJECT_VER`, the release of kode_c5 (`0.1.4`), which the console command `info` of kodeOS prints as `c5=`;
 - the IDF version;
 - the build date, the build time and the ELF sha256. The slave sends them because `sdkconfig.defaults` sets the option `CONFIG_ESP_HOSTED_ALLOW_FULL_APP_DESC`, which is off in esp-hosted. The ELF sha256 is a fingerprint of the build. The date and the time are part of the image, so two images built from the same commit at different times have a different sha256. The sha256 names one image, not one commit.
 

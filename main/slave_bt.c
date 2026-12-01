@@ -13,6 +13,7 @@
 #endif
 #include "slave_bt.h"
 #include "kode_btkeys.h"
+#include "kode_svc.h"
 #include "slave_bt_uart.h"
 #include "interface.h"
 #include "esp_hosted_transport.h"
@@ -48,6 +49,7 @@ static int host_rcv_pkt(uint8_t *data, uint16_t len)
 
 	if (!buf) {
 		ESP_LOGE(TAG, "HCI Send packet: memory allocation failed");
+		kode_svc_add_drop();   /* KODE */
 		return ESP_FAIL;
 	}
 
@@ -66,6 +68,7 @@ static int host_rcv_pkt(uint8_t *data, uint16_t len)
 
 	if (send_to_host_queue(&buf_handle, PRIO_Q_BT)) {
 		free(buf);
+		kode_svc_add_drop();   /* KODE */
 		return ESP_FAIL;
 	}
 

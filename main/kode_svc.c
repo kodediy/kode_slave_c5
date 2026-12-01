@@ -15,6 +15,7 @@
 #include "esp_ota_ops.h"
 
 #include "esp_hosted_peer_data.h"
+#include "kode_drops.h"
 #include "kode_park.h"
 #include "kode_sniff.h"
 #include "kode_svc.h"
@@ -29,7 +30,7 @@
 
 /** @brief A request on its way to the task: a heap copy and its length. */
 typedef struct {
-    uint8_t *msg;   /**< The request, header first.                          */
+    uint8_t *msg;   /**< The request, header first; NULL asks for say_drops(). */
     size_t   len;   /**< Its bytes.                                          */
 } svc_job_t;
 
@@ -41,6 +42,7 @@ static volatile uint8_t   s_id_flags;
 static volatile uint32_t  s_swaps;
 static volatile uint32_t  s_misses;
 static ksf_confirm_t     s_confirm;     /* this image marked valid */
+static kode_drops_t      s_drops = KODE_DROPS_INIT;
 
 void kode_svc_register(uint8_t service, kode_svc_handler_t h)
 {
@@ -82,6 +84,17 @@ void kode_svc_add_swap(bool known)
     }
 }
 
+void kode_svc_add_drop(void)
+{
+    svc_job_t const job = { .msg = NULL, .len = 0U };
+
+    if ( kode_drops_add(&s_drops)
+        && ((NULL == s_queue) || (xQueueSend(s_queue, &job, 0) != pdTRUE)) )
+    {
+        kode_drops_unasked(&s_drops);
+    }
+}
+
 /** @brief Send one answer: the request's header echoed, a status, a payload. */
 static void answer(const kode_hdr_t *req, uint8_t status, const uint8_t *pay, uint16_t len)
 {
@@ -103,6 +116,35 @@ static void answer(const kode_hdr_t *req, uint8_t status, const uint8_t *pay, ui
     (void)esp_hosted_send_custom_data(KODE_MSG_RSP, m, sizeof(h) + (size_t)len);
     free(m);
 }
+
+/** @brief Tell the host how many packets were thrown away since boot. */
+static void say_drops(void)
+{
+    kode_self_drops_t const d = { .total = kode_drops_take(&s_drops) };
+    kode_hdr_t const to = { KODE_WIRE_VERSION, KODE_SVC_SELF, KODE_SELF_EVT_DROPS,
+                            0U, KODE_ST_OK, 0U, 0U };
+
+    answer(&to, KODE_ST_OK, (const uint8_t *)&d, (uint16_t)sizeof(d));
+}
+
+/**
+ * @brief The image's mark, at KODE_MARK_OFF.
+ *
+ * `retain` keeps it: nothing here reads it, the host does, in the image's
+ * bytes. Closed is what an open C5 cannot run: flash encryption in the
+ * configuration and not in the chip (kode_rescue.c).
+ */
+const __attribute__((section(".rodata_custom_desc"), used, retain)) kode_mark_t kode_mark = {
+    .magic     = KODE_MARK_MAGIC,
+    .version   = KODE_MARK_VERSION,
+#if CONFIG_SECURE_FLASH_ENC_ENABLED
+    .flags     = KODE_MARK_F_CLOSED,
+#else
+    .flags     = 0U,
+#endif
+    .reserved  = 0U,
+    .table_off = CONFIG_PARTITION_TABLE_OFFSET,
+};
 
 /** @brief INFO, the one op this file answers itself. */
 static uint8_t self_info(uint8_t *out, uint16_t *out_len)
@@ -205,6 +247,10 @@ static void serve(const uint8_t *msg, size_t len)
     }
     answer(&h, status, out, out_len);
     free(out);
+    if ( (KODE_SVC_SELF == h.service) && (KODE_SELF_INFO == h.op) )
+    {
+        say_drops();
+    }
     if ( parking )
     {
         /* After the answer: it is the last frame the host gets. */
@@ -223,8 +269,15 @@ static void svc_task(void *arg)
         {
             continue;
         }
-        serve(job.msg, job.len);
-        free(job.msg);
+        if ( NULL == job.msg )
+        {
+            say_drops();
+        }
+        else
+        {
+            serve(job.msg, job.len);
+            free(job.msg);
+        }
     }
 }
 

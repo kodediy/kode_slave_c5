@@ -21,6 +21,9 @@ set(COMPONENT_SRCS
 	"kode_ir.c"
 	"kode_svc.c"
 	"kode_svc_frame.c"
+	"kode_drops.c"
+	"kode_slot.c"
+	"kode_rescue.c"
 	"kode_park.c"
 	"kode_vault.c"
 	"kode_vault_list.c"
@@ -120,6 +123,11 @@ target_include_directories(${COMPONENT_LIB} PRIVATE "${protocomm_dir}/src/common
 
 # Add linker options to wrap esp_wifi_init function
 target_link_libraries(${COMPONENT_LIB} INTERFACE "-Wl,--wrap=esp_wifi_init")
+
+# Nothing calls kode_rescue.c: its function runs from the table of IDF's start.
+if(CONFIG_SECURE_FLASH_ENC_ENABLED)
+	target_link_libraries(${COMPONENT_LIB} INTERFACE "-u kode_rescue_include")
+endif()
 
 if(DEFINED ENV{ESP_HOSTED_CI_PEDANTIC})
 	target_compile_options(${COMPONENT_LIB} PRIVATE

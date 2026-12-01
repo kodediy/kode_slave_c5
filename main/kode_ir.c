@@ -34,8 +34,10 @@
  *         the peak current is set by the resistors, not by this. */
 #define IR_CARRIER_DUTY        0.50F
 #define IR_RX_MIN_NS           1250U     /**< A shorter pulse is a glitch.      */
-#define IR_RX_MAX_NS           12000000U /**< A longer level ends the capture.  */
 #define IR_DURATION_MAX        0x7FFFU   /**< An RMT symbol's duration field.   */
+/** @brief A longer level ends the capture: the most a symbol holds, 32.8 ms, so
+ *         the pauses an air conditioner's signal has inside are part of it. */
+#define IR_RX_MAX_NS           (IR_DURATION_MAX * (1000000000U / IR_RESOLUTION_HZ))
 #define IR_DURATION_MIN        1U        /**< A mark of 0 would end the frame.  */
 #define IR_PRESENT_DRIVE_US    1000U     /**< The presence probe pulls this long. */
 #define IR_PRESENT_SETTLE_US   100U      /**< Then waits this long to read.     */

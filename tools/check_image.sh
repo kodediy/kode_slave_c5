@@ -10,6 +10,9 @@
 #   - the image's version is kode_c5's release, X.Y.Z, which kodeOS's `info`
 #     prints as c5=; esp-hosted's own version, the one the link negotiates,
 #     stays in main/esp_hosted_coprocessor_fw_ver.h and is not the image's;
+#   - it carries its mark (kode_mark_t in kode_wire.h): whether it is closed and
+#     where it reads the partition table. kodeOS refuses by it an image this
+#     C5 would not boot, and there is no other way to know;
 #   - it was built with ESP-IDF v6.1: a later one has no Key Manager for the
 #     identity's key (kodediy/kode_slave_c5#4), and the bootloader of 6.0.2
 #     revokes the free key digest slots when it closes a C5;
@@ -86,6 +89,22 @@ elif [ "$version" = "$hosted" ]; then
     error "the image's version is esp-hosted's $hosted; it must be kode_c5's release (PROJECT_VER in CMakeLists.txt)"
 fi
 
+# The mark's two facts, read from the image as kodeOS reads them.
+mark="$(python3 -c '
+import struct, sys
+with open(sys.argv[1], "rb") as f:
+    f.seek(0x120)
+    magic, version, flags, _, table = struct.unpack("<IBBHI", f.read(12))
+print("none" if (magic, version) != (0x4D35434B, 1) else "%s 0x%x" % ("closed" if flags & 1 else "open", table))
+' "$image")"
+want="open"
+if [ "$variant" = "closed" ]; then
+    want="closed"
+fi
+if [ "$mark" != "$want $(printf '0x%x' "$TABLE_OFFSET")" ]; then
+    error "the image's mark says '$mark', this build is $want with the table at $(printf '0x%x' "$TABLE_OFFSET")"
+fi
+
 idf="$(python3 -c 'import json,sys; print(json.load(open(sys.argv[1]))["git_revision"])' "$desc")"
 if [ "$idf" != "$IDF_VERSION" ]; then
     error "built with ESP-IDF $idf; the C5 is built with $IDF_VERSION"
@@ -123,6 +142,11 @@ if [ "$variant" = "closed" ]; then
     require "the encryption is for good" SECURE_FLASH_ENCRYPTION_MODE_RELEASE true
     require "the ROM keeps only Secure Download Mode" SECURE_ENABLE_SECURE_ROM_DL_MODE true
     require "the bootloader says the C5 closed" BOOTLOADER_LOG_LEVEL 3
+    require "a closed image never runs on an open chip" SECURE_FLASH_CHECK_ENC_EN_IN_APP true
+    # kode_rescue.c runs from the table of IDF's start, which nothing names.
+    if ! grep -q 'esp_sys_init_fn_kode_rescue' "$build/kode_c5.map"; then
+        error "kode_rescue is not linked: on an open chip the image would not hand the boot back"
+    fi
     # The insecure menu is open for one option; every other one stays off.
     for option in SECURE_BOOT_ALLOW_ROM_BASIC SECURE_BOOT_ALLOW_JTAG \
                   SECURE_BOOT_ALLOW_SHORT_APP_PARTITION SECURE_BOOT_V2_ALLOW_EFUSE_RD_DIS \
