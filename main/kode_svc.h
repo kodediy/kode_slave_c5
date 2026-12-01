@@ -48,6 +48,12 @@ void kode_svc_set_count(uint8_t service, uint8_t value);
 void kode_svc_add_swap(bool known);
 
 /**
+ * @brief Count one packet between the host and this chip that was thrown
+ *        away. Any task; never waits. The host is told the new total.
+ */
+void kode_svc_add_drop(void);
+
+/**
  * @brief The queue, the task and the peer-data handler. Opens nothing else.
  * @return ESP_OK, or the error of whatever could not be created.
  */
