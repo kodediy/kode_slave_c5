@@ -14,12 +14,21 @@ name: release
 # line's station (kode_program e1) downloads and writes to a virgin C5 by its
 # test points. Its first boot closes the C5 for good.
 #
-# One secret: C5_SIGN_TOKEN, the factory-link token (`ci`) the signing
+# The signed app also goes to kodeOS's update service, api.kode.diy, as a
+# candidate. The service checks it is what a closed C5 takes and keeps it on
+# its CDN; no Kode is offered it until a person names it for a kodeOS in
+# admin.kode.diy -> OTAs -> Radio (C5). So it may go up while the release is a
+# draft.
+#
+# Two secrets. C5_SIGN_TOKEN, the factory-link token (`ci`) the signing
 # service answers, held by the environment c5-signing. That environment
 # takes only v* tags and waits for its reviewer's approval, and only admins
 # may push a v* tag: whoever holds the token signs firmware every closed C5
 # accepts. Without it the release fails: the line takes its C5 from here,
 # and a release without the closed image would leave it nothing.
+# KODE_CI_KEY, a key made in admin.kode.diy -> OTAs -> kodeOS CI, held by the
+# environment kode-service, which takes only v* tags. It hands the service
+# candidates and publishes nothing, so that environment waits for no one.
 on:
   push:
     tags: ['v*']
@@ -181,3 +190,47 @@ jobs:
           set -euo pipefail
           gh release create "$TAG" --repo "$REPO" --draft --verify-tag \
              --title "kode_c5 $TAG" --generate-notes dist/*
+
+  # After the draft, so the service and the release hold the same bytes. The
+  # service answers 201 for a new file and 200 for one it already keeps, so
+  # a second run of the same tag sends nothing new.
+  candidate:
+    needs: draft
+    environment: kode-service
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/download-artifact@v8
+        with:
+          name: release-closed
+          path: dist
+
+      - name: Hand the signed app to the update service
+        env:
+          KODE_CI_KEY: ${{ secrets.KODE_CI_KEY }}
+          TAG: ${{ github.ref_name }}
+        run: |
+          set -euo pipefail
+          if [ -z "$KODE_CI_KEY" ]; then
+            echo "::error::the environment kode-service holds no KODE_CI_KEY" >&2
+            exit 1
+          fi
+          sha="$(sha256sum dist/kode_c5-closed.bin | awk '{ print $1 }')"
+          # The key reaches curl on its input, never on its command line.
+          code="$(printf 'Authorization: Bearer %s\n' "$KODE_CI_KEY" \
+            | curl -sS -X PUT -H @- -H "Content-Type: application/octet-stream" \
+                --data-binary @dist/kode_c5-closed.bin -o answer.json -w '%{http_code}' \
+                "https://api.kode.diy/kodes/c5/candidates/${TAG#v}?tag=$TAG&commit=$GITHUB_SHA")"
+          cat answer.json
+          echo
+          case "$code" in
+            200|201) ;;
+            *)
+              echo "::error::the update service answered $code" >&2
+              exit 1
+              ;;
+          esac
+          if [ "$(jq -r .sha256 answer.json)" != "$sha" ]; then
+            echo "::error::the service keeps other bytes than kode_c5-closed.bin ($sha)" >&2
+            exit 1
+          fi
