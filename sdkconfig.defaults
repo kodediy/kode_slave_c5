@@ -53,3 +53,7 @@ CONFIG_ESP_SDIO_HOST_INTERFACE=y
 CONFIG_ESP_HOSTED_ENABLE_GPIO_EXPANDER=y
 ## The P4 also reads the build's date, time and ELF SHA-256, to tell one build from another. (esp_hosted)
 CONFIG_ESP_HOSTED_ALLOW_FULL_APP_DESC=y
+
+## The channel-state service (KODE_SVC_CSI). This only reserves the feature:
+## nothing is measured until the P4 sends CSI_START. (kode_csi)
+CONFIG_ESP_WIFI_CSI_ENABLED=y

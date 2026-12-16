@@ -58,6 +58,7 @@
 #include "kode_ir.h"
 #include "kode_park.h"
 #include "kode_sniff.h"
+#include "kode_csi.h"
 #include "kode_svc.h"
 #include "kode_btkeys.h"
 #include "kode_id.h"
@@ -1410,6 +1411,8 @@ void app_main(void)
 	/* The Wi-Fi frames service registers its handler and nothing else: its
 	 * queue and task wait for the host's first START. */
 	kode_sniff_init();
+	/* KODE_CSI: the channel-state service; CSI stays off until the host asks. */
+	kode_csi_init();
 	if (kode_svc_init() != ESP_OK) {
 		ESP_LOGE("KODE_SVC", "the KODE services did not start");
 	}

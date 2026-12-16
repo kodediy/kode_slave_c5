@@ -18,6 +18,7 @@
 #include "kode_drops.h"
 #include "kode_park.h"
 #include "kode_sniff.h"
+#include "kode_csi.h"
 #include "kode_svc.h"
 #include "kode_svc_frame.h"
 #include "kode_wire.h"
@@ -235,6 +236,7 @@ static void serve(const uint8_t *msg, size_t len)
             /* Before the answer, which is the last frame the host gets: a
              * batch of frames heard would otherwise follow it. */
             kode_sniff_stop();
+            kode_csi_stop();
         }
     }
     else if ( (KODE_SVC_COUNT > h.service) && (NULL != s_handler[h.service]) )

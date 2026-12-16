@@ -35,6 +35,7 @@ set(COMPONENT_SRCS
 	"kode_hci_filter.c"
 	"kode_sniff_rec.c"
 	"kode_sniff.c"
+	"kode_csi.c"
 )
 
 if(CONFIG_ESP_HOSTED_USE_MEMPOOL)
