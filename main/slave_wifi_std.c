@@ -182,7 +182,14 @@ wifi_init_config_t * get_merged_init_config(wifi_init_config_t *dst_config, Wifi
 		}
 	}
 
+#if CONFIG_ESP_WIFI_CSI_ENABLED
+	/* KODE_CSI: the host's library is built without CSI and would send 0;
+	 * the channel-state service needs it on. It only reserves the feature:
+	 * nothing is measured until the service's START. */
+	USE_DEFAULT_VALUE("csi_enable", WIFI_CSI_ENABLED, csi_enable);
+#else
 	USE_HOST_VALUE("csi_enable", WIFI_CSI_ENABLED, csi_enable);
+#endif
 	USE_HOST_VALUE("ampdu_rx_enable", WIFI_AMPDU_RX_ENABLED, ampdu_rx_enable);
 	USE_HOST_VALUE("ampdu_tx_enable", WIFI_AMPDU_TX_ENABLED, ampdu_tx_enable);
 	USE_HOST_VALUE("amsdu_tx_enable", WIFI_AMSDU_TX_ENABLED, amsdu_tx_enable);
